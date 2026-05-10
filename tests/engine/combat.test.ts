@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { initBattle } from '../../src/engine/combat';
+import { initBattle, playCard } from '../../src/engine/combat';
 import { mulberry32 } from '../../src/engine/random';
 import type { Enemy, Card } from '../../src/engine/types';
 
@@ -63,5 +63,84 @@ describe('initBattle', () => {
     });
     expect(state.hand).toHaveLength(2);
     expect(state.drawPile).toEqual([]);
+  });
+});
+
+describe('playCard - basic effects', () => {
+  function setup(handCard: string) {
+    return initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: [handCard, 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+  }
+
+  it('damage effect reduces enemy HP', () => {
+    const start = setup('BIT_FLIP');
+    const handIdx = start.hand.indexOf('BIT_FLIP');
+    expect(handIdx).toBeGreaterThanOrEqual(0);
+    const after = playCard(start, handIdx, cards, mulberry32(0));
+    expect(after.enemy.hp).toBe(30 - 6);
+    expect(after.player.energy).toBe(2);
+  });
+
+  it('block effect adds BLOCK status to player', () => {
+    const start = setup('SHIELD_WALL');
+    const handIdx = start.hand.indexOf('SHIELD_WALL');
+    expect(handIdx).toBeGreaterThanOrEqual(0);
+    const after = playCard(start, handIdx, cards, mulberry32(0));
+    const block = after.player.statuses.find(s => s.kind === 'block');
+    expect(block?.stacks).toBe(5);
+    expect(after.player.energy).toBe(2);
+  });
+
+  it('refuses to play when not enough energy', () => {
+    const start = setup('BIT_FLIP');
+    const noEnergy = { ...start, player: { ...start.player, energy: 0 } };
+    const handIdx = noEnergy.hand.indexOf('BIT_FLIP');
+    const after = playCard(noEnergy, handIdx, cards, mulberry32(0));
+    // unchanged
+    expect(after).toBe(noEnergy);
+  });
+
+  it('applyStatus effect (CORRUPTION applies VULNERABLE 2)', () => {
+    const corruption = {
+      id: 'CORRUPTION', name: 'Corruption', description: '', cost: 2,
+      type: 'attack' as const, rarity: 'uncommon' as const,
+      effects: [
+        { kind: 'damage' as const, amount: 8, target: 'enemy' as const },
+        { kind: 'applyStatus' as const, status: 'vulnerable' as const, stacks: 2, target: 'enemy' as const },
+      ],
+    };
+    const cardsWithCorr = { ...cards, CORRUPTION: corruption };
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['CORRUPTION', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: cardsWithCorr,
+      rng: mulberry32(0),
+    });
+    const idx = start.hand.indexOf('CORRUPTION');
+    const after = playCard(start, idx, cardsWithCorr, mulberry32(0));
+    expect(after.enemy.hp).toBe(30 - 8);
+    expect(after.enemy.statuses.find(s => s.kind === 'vulnerable')?.stacks).toBe(2);
+  });
+
+  it('moves played card to discardPile', () => {
+    const start = setup('BIT_FLIP');
+    const idx = start.hand.indexOf('BIT_FLIP');
+    const after = playCard(start, idx, cards, mulberry32(0));
+    expect(after.discardPile).toContain('BIT_FLIP');
+    expect(after.hand).toHaveLength(4);
   });
 });
