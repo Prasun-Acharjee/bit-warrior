@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { drawCards, discardHand, moveToExhaust } from '../../src/engine/deck';
+import { drawCards, discardCard, discardHand, moveToExhaust } from '../../src/engine/deck';
 import { mulberry32 } from '../../src/engine/random';
 
 describe('drawCards', () => {
@@ -71,5 +71,58 @@ describe('moveToExhaust', () => {
     );
     expect(out.hand).toEqual(['b', 'c']);
     expect(out.exhaustPile).toEqual(['a']);
+  });
+});
+
+describe('deck — additional coverage', () => {
+  it('discardCard moves a single card from hand to discardPile', () => {
+    const out = discardCard(
+      { drawPile: [], hand: ['a', 'b', 'c'], discardPile: ['x'], exhaustPile: [] },
+      1, // index of 'b'
+    );
+    expect(out.hand).toEqual(['a', 'c']);
+    expect(out.discardPile).toEqual(['x', 'b']);
+  });
+
+  it('discardCard returns input unchanged on out-of-bounds index', () => {
+    const piles = { drawPile: [], hand: ['a'], discardPile: [], exhaustPile: [] };
+    const out = discardCard(piles, 5);
+    expect(out).toBe(piles);
+  });
+
+  it('moveToExhaust returns input unchanged on out-of-bounds index', () => {
+    const piles = { drawPile: [], hand: ['a'], discardPile: [], exhaustPile: [] };
+    const out = moveToExhaust(piles, 5);
+    expect(out).toBe(piles);
+  });
+
+  it('drawCards does not mutate input piles', () => {
+    const piles = { drawPile: ['a', 'b', 'c'], hand: [], discardPile: [], exhaustPile: [] };
+    const original = { drawPile: ['a', 'b', 'c'], hand: [], discardPile: [], exhaustPile: [] };
+    drawCards(piles, 2, mulberry32(0));
+    expect(piles).toEqual(original);
+  });
+
+  it('discardCard does not mutate input piles', () => {
+    const piles = { drawPile: [], hand: ['a', 'b'], discardPile: [], exhaustPile: [] };
+    const original = { drawPile: [], hand: ['a', 'b'], discardPile: [], exhaustPile: [] };
+    discardCard(piles, 0);
+    expect(piles).toEqual(original);
+  });
+
+  it('drawCards reshuffles mid-draw when drawPile runs out partway through', () => {
+    const out = drawCards(
+      { drawPile: ['a'], hand: [], discardPile: ['x', 'y', 'z'], exhaustPile: [] },
+      3, // need 3, drawPile only has 1, must reshuffle for the other 2
+      mulberry32(42),
+    );
+    expect(out.hand).toHaveLength(3);
+    expect(out.hand[0]).toBe('a');                  // first from original drawPile
+    expect(out.discardPile).toHaveLength(0);        // discard fully consumed by reshuffle
+    expect(out.drawPile).toHaveLength(1);           // 3 discard + 1 = 4 total, drew 3 → 1 left
+    // The two cards drawn after 'a' are some shuffle of the discard
+    const drawn = out.hand.slice(1).sort();
+    const remaining = out.drawPile.slice().sort();
+    expect([...drawn, ...remaining].sort()).toEqual(['x', 'y', 'z']);
   });
 });
