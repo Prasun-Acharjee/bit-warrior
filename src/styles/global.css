@@ -17,3 +17,14 @@ html, body, #root { margin: 0; padding: 0; min-height: 100vh; background: var(--
 }
 .sprite[data-state="hurt"]   { color: #ff5555; }
 .sprite[data-state="die"]    { color: #555;    }
+
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+}
+.battle-area {
+  position: relative;
+  transition: transform 0s; /* set per-frame in JS */
+}
