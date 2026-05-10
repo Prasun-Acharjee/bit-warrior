@@ -171,3 +171,113 @@ describe('playCard - target:all degenerates to target:enemy in 1v1', () => {
     expect(after.player.hp).toBe(70); // player NOT damaged in 1v1 (only single enemy hit)
   });
 });
+
+describe('playCard - scaling and conditional', () => {
+  it('damageScalingWith discardSize', () => {
+    const stackOverflow: Card = {
+      id: 'STACK_OVERFLOW', name: 'Stack Overflow', description: '',
+      cost: 3, type: 'attack', rarity: 'rare', exhaust: true,
+      effects: [{ kind: 'damageScalingWith', source: 'discardSize', multiplier: 2, target: 'enemy' }],
+    };
+    const allCards = { ...cards, STACK_OVERFLOW: stackOverflow };
+    const big: Enemy = { ...enemy, maxHp: 200 };
+    let state = initBattle({
+      enemy: big,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['STACK_OVERFLOW', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: allCards,
+      rng: mulberry32(0),
+    });
+    state = { ...state, player: { ...state.player, energy: 5 } };
+    // Manually push 4 cards into discard
+    state = { ...state, discardPile: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'] };
+    const idx = state.hand.indexOf('STACK_OVERFLOW');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const after = playCard(state, idx, allCards, mulberry32(0));
+    expect(after.enemy.hp).toBe(big.maxHp - 8); // 4 in discard × 2
+  });
+
+  it('damageScalingWith energySpent (X-cost cards)', () => {
+    const kernelPanic: Card = {
+      id: 'KERNEL_PANIC', name: 'Kernel Panic', description: '',
+      cost: 'X', type: 'attack', rarity: 'rare', exhaust: true,
+      effects: [{ kind: 'damageScalingWith', source: 'energySpent', multiplier: 5, target: 'all' }],
+    };
+    const allCards = { ...cards, KERNEL_PANIC: kernelPanic };
+    let state = initBattle({
+      enemy: { ...enemy, maxHp: 200 },
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['KERNEL_PANIC', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: allCards,
+      rng: mulberry32(0),
+    });
+    // 3 energy → 3 × 5 = 15 damage
+    const idx = state.hand.indexOf('KERNEL_PANIC');
+    const after = playCard(state, idx, allCards, mulberry32(0));
+    expect(after.enemy.hp).toBe(200 - 15);
+    expect(after.player.energy).toBe(0);
+  });
+
+  it('conditional effect with hasBlock=false skips then-branch', () => {
+    const andGate: Card = {
+      id: 'AND_GATE', name: 'And Gate', description: '',
+      cost: 1, type: 'attack', rarity: 'uncommon',
+      effects: [
+        { kind: 'conditional', condition: { kind: 'hasBlock' }, then: [{ kind: 'damage', amount: 4, target: 'enemy' }] },
+        { kind: 'block', amount: 4 },
+      ],
+    };
+    const allCards = { ...cards, AND_GATE: andGate };
+    const state = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['AND_GATE', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: allCards,
+      rng: mulberry32(0),
+    });
+    const idx = state.hand.indexOf('AND_GATE');
+    const after = playCard(state, idx, allCards, mulberry32(0));
+    expect(after.enemy.hp).toBe(30); // no damage (no pre-existing block)
+    expect(after.player.statuses.find(s => s.kind === 'block')?.stacks).toBe(4);
+  });
+
+  it('conditional effect with hasBlock=true triggers damage', () => {
+    const andGate: Card = {
+      id: 'AND_GATE', name: 'And Gate', description: '',
+      cost: 1, type: 'attack', rarity: 'uncommon',
+      effects: [
+        { kind: 'conditional', condition: { kind: 'hasBlock' }, then: [{ kind: 'damage', amount: 4, target: 'enemy' }] },
+        { kind: 'block', amount: 4 },
+      ],
+    };
+    const allCards = { ...cards, AND_GATE: andGate };
+    let state = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['AND_GATE', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: allCards,
+      rng: mulberry32(0),
+    });
+    state = { ...state, player: { ...state.player, statuses: [{ kind: 'block', stacks: 3 }] } };
+    const idx = state.hand.indexOf('AND_GATE');
+    const after = playCard(state, idx, allCards, mulberry32(0));
+    expect(after.enemy.hp).toBe(30 - 4);
+    expect(after.player.statuses.find(s => s.kind === 'block')?.stacks).toBe(7); // 3 + 4
+  });
+});
