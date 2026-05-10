@@ -144,3 +144,30 @@ describe('playCard - basic effects', () => {
     expect(after.hand).toHaveLength(4);
   });
 });
+
+describe('playCard - target:all degenerates to target:enemy in 1v1', () => {
+  it('damage with target:all hits the enemy in single-enemy battles', () => {
+    const aoeCard: Card = {
+      id: 'AOE_TEST', name: 'AoE Test', description: '', cost: 1,
+      type: 'attack', rarity: 'common',
+      effects: [{ kind: 'damage', amount: 5, target: 'all' }],
+    };
+    const allCards = { ...cards, AOE_TEST: aoeCard };
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['AOE_TEST', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards: allCards,
+      rng: mulberry32(0),
+    });
+    const idx = start.hand.indexOf('AOE_TEST');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const after = playCard(start, idx, allCards, mulberry32(0));
+    expect(after.enemy.hp).toBe(30 - 5);
+    expect(after.player.hp).toBe(70); // player NOT damaged in 1v1 (only single enemy hit)
+  });
+});

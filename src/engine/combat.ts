@@ -94,6 +94,8 @@ function applyEffect(state: CombatState, effect: Effect, ctx: ApplyContext): Com
         );
         return { ...state, player: { ...state.player, hp: updatedPlayer.hp, statuses: updatedPlayer.statuses } };
       }
+      // 'enemy' and 'all' — battles are 1v1 so 'all' currently degenerates to
+      // hitting the single enemy. Multi-enemy battles would extend this branch.
       const dmg = calculateDamage(effect.amount, state.player.statuses, state.enemy.statuses);
       const updatedEnemy = applyDamage(
         { hp: state.enemy.hp, maxHp: state.enemy.maxHp, statuses: state.enemy.statuses },
@@ -141,6 +143,8 @@ function applyEffect(state: CombatState, effect: Effect, ctx: ApplyContext): Com
         case 'discardSize': amount = state.discardPile.length * effect.multiplier; break;
         case 'energySpent': amount = ctx.energySpent * effect.multiplier; break;
       }
+      // 'enemy' and 'all' — battles are 1v1 so 'all' currently degenerates to
+      // hitting the single enemy. Multi-enemy battles would extend this branch.
       const dmg = calculateDamage(amount, state.player.statuses, state.enemy.statuses);
       const updatedEnemy = applyDamage(
         { hp: state.enemy.hp, maxHp: state.enemy.maxHp, statuses: state.enemy.statuses },
@@ -154,6 +158,14 @@ function applyEffect(state: CombatState, effect: Effect, ctx: ApplyContext): Com
     case 'conditional': {
       const branch = checkCondition(state, effect.condition) ? effect.then : (effect.else ?? []);
       return branch.reduce((s, e) => applyEffect(s, e, ctx), state);
+    }
+
+    default: {
+      // Exhaustiveness check — TypeScript will flag this if a new Effect kind
+      // is added but not handled above.
+      const _exhaustive: never = effect;
+      void _exhaustive;
+      return state;
     }
   }
 }
