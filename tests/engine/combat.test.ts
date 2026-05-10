@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { initBattle, playCard } from '../../src/engine/combat';
+import { initBattle, playCard, endPlayerTurn, resolveEnemyIntent, endEnemyTurn } from '../../src/engine/combat';
 import { mulberry32 } from '../../src/engine/random';
-import type { Enemy, Card } from '../../src/engine/types';
+import type { Enemy, Card, CombatState } from '../../src/engine/types';
 
 const enemy: Enemy = {
   id: 'TEST_BUG',
@@ -279,5 +279,172 @@ describe('playCard - scaling and conditional', () => {
     const after = playCard(state, idx, allCards, mulberry32(0));
     expect(after.enemy.hp).toBe(30 - 4);
     expect(after.player.statuses.find(s => s.kind === 'block')?.stacks).toBe(7); // 3 + 4
+  });
+});
+
+describe('endPlayerTurn', () => {
+  it('ticks player VULN/WEAK, discards hand, sets phase to enemyTurn', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const withStatuses: CombatState = {
+      ...start,
+      player: { ...start.player, statuses: [{ kind: 'vulnerable', stacks: 2 }, { kind: 'weak', stacks: 1 }] },
+    };
+    const after = endPlayerTurn(withStatuses);
+    expect(after.phase).toBe('enemyTurn');
+    expect(after.player.statuses.find(s => s.kind === 'vulnerable')?.stacks).toBe(1);
+    expect(after.player.statuses.find(s => s.kind === 'weak')).toBeUndefined();
+    expect(after.hand).toEqual([]);
+    expect(after.discardPile.length).toBeGreaterThanOrEqual(start.hand.length);
+  });
+});
+
+describe('resolveEnemyIntent', () => {
+  it('attack reduces player HP through block', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    // Force a 5-damage attack intent
+    const state: CombatState = {
+      ...start,
+      enemy: { ...start.enemy, nextIntent: { kind: 'attack', damage: 5, label: 'Bite' } },
+      player: { ...start.player, statuses: [{ kind: 'block', stacks: 3 }] },
+    };
+    const after = resolveEnemyIntent(state);
+    // 5 dmg, block 3 absorbs 3, 2 to HP
+    expect(after.player.hp).toBe(70 - 2);
+    expect(after.player.statuses.find(s => s.kind === 'block')).toBeUndefined();
+  });
+
+  it('attack respects player VULNERABLE', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      enemy: { ...start.enemy, nextIntent: { kind: 'attack', damage: 10, label: 'Slam' } },
+      player: { ...start.player, statuses: [{ kind: 'vulnerable', stacks: 1 }] },
+    };
+    const after = resolveEnemyIntent(state);
+    // 10 × 1.5 = 15 to HP
+    expect(after.player.hp).toBe(70 - 15);
+  });
+
+  it('attack that drops player to 0 sets phase to lost', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 5, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      enemy: { ...start.enemy, nextIntent: { kind: 'attack', damage: 99, label: 'Crush' } },
+    };
+    const after = resolveEnemyIntent(state);
+    expect(after.player.hp).toBe(0);
+    expect(after.phase).toBe('lost');
+  });
+
+  it('block intent gives the enemy block', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      enemy: { ...start.enemy, nextIntent: { kind: 'block', block: 6, label: 'Harden' } },
+    };
+    const after = resolveEnemyIntent(state);
+    expect(after.enemy.statuses.find(s => s.kind === 'block')?.stacks).toBe(6);
+  });
+
+  it('debuff intent applies status to player', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      enemy: { ...start.enemy, nextIntent: { kind: 'debuff', applyStatus: { status: 'weak', stacks: 2 }, label: 'Hex' } },
+    };
+    const after = resolveEnemyIntent(state);
+    expect(after.player.statuses.find(s => s.kind === 'weak')?.stacks).toBe(2);
+  });
+});
+
+describe('endEnemyTurn', () => {
+  it('ticks enemy statuses, resets player block, refreshes energy, redraws, picks next intent, increments turn', () => {
+    const start = initBattle({
+      enemy,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP', 'BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      phase: 'enemyTurn',
+      turn: 1,
+      hand: [],
+      player: { ...start.player, statuses: [{ kind: 'block', stacks: 3 }], energy: 0 },
+      enemy: { ...start.enemy, statuses: [{ kind: 'vulnerable', stacks: 1 }] },
+    };
+    const after = endEnemyTurn(state, enemy, mulberry32(7));
+    expect(after.player.statuses.find(s => s.kind === 'block')).toBeUndefined();
+    expect(after.player.energy).toBe(3);
+    expect(after.hand).toHaveLength(5);
+    expect(after.enemy.statuses.find(s => s.kind === 'vulnerable')).toBeUndefined();
+    expect(after.enemy.nextIntent).not.toBeNull();
+    expect(after.turn).toBe(2);
+    expect(after.phase).toBe('playerTurn');
   });
 });

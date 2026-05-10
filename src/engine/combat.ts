@@ -1,8 +1,8 @@
 // src/engine/combat.ts
 import type { CombatState, Enemy, RunState, Card, CardId, Intent, Effect, Condition, StatusInstance } from './types';
 import type { Random } from './random';
-import { drawCards as drawFromPiles, discardCard, moveToExhaust } from './deck';
-import { calculateDamage, applyDamage, addStatus, getStatusStacks } from './statuses';
+import { drawCards as drawFromPiles, discardCard, moveToExhaust, discardHand } from './deck';
+import { calculateDamage, applyDamage, addStatus, getStatusStacks, tickStatuses, clearBlock } from './statuses';
 
 export interface InitBattleArgs {
   enemy: Enemy;
@@ -202,4 +202,93 @@ export function playCard(
   }
 
   return next;
+}
+
+export function endPlayerTurn(state: CombatState): CombatState {
+  if (state.phase !== 'playerTurn') return state;
+  const piles = discardHand({
+    drawPile: state.drawPile, hand: state.hand,
+    discardPile: state.discardPile, exhaustPile: state.exhaustPile,
+  });
+  return {
+    ...state,
+    phase: 'enemyTurn',
+    player: { ...state.player, statuses: tickStatuses(state.player.statuses) },
+    ...piles,
+  };
+}
+
+function recordIntent(state: CombatState, intent: Intent): CombatState {
+  return { ...state, enemyIntentHistory: [...state.enemyIntentHistory, intent].slice(-8) };
+}
+
+export function resolveEnemyIntent(state: CombatState): CombatState {
+  const intent = state.enemy.nextIntent;
+  if (!intent) return state;
+
+  let next: CombatState;
+  switch (intent.kind) {
+    case 'attack': {
+      const base = intent.damage ?? 0;
+      const dmg = calculateDamage(base, state.enemy.statuses, state.player.statuses);
+      const updated = applyDamage(
+        { hp: state.player.hp, maxHp: state.player.maxHp, statuses: state.player.statuses },
+        dmg,
+      );
+      next = { ...state, player: { ...state.player, hp: updated.hp, statuses: updated.statuses } };
+      if (next.player.hp <= 0) next = { ...next, phase: 'lost' };
+      break;
+    }
+    case 'block': {
+      const amount = intent.block ?? 0;
+      next = {
+        ...state,
+        enemy: { ...state.enemy, statuses: addStatus(state.enemy.statuses, { kind: 'block', stacks: amount }) },
+      };
+      break;
+    }
+    case 'buff': {
+      if (!intent.applyStatus) return recordIntent(state, intent);
+      next = {
+        ...state,
+        enemy: { ...state.enemy, statuses: addStatus(state.enemy.statuses, { kind: intent.applyStatus.status, stacks: intent.applyStatus.stacks }) },
+      };
+      break;
+    }
+    case 'debuff': {
+      if (!intent.applyStatus) return recordIntent(state, intent);
+      next = {
+        ...state,
+        player: { ...state.player, statuses: addStatus(state.player.statuses, { kind: intent.applyStatus.status, stacks: intent.applyStatus.stacks }) },
+      };
+      break;
+    }
+  }
+  return recordIntent(next, intent);
+}
+
+export function endEnemyTurn(state: CombatState, enemy: Enemy, rng: Random): CombatState {
+  if (state.phase !== 'enemyTurn') return state;
+
+  // Tick enemy statuses
+  const enemyStatuses = tickStatuses(state.enemy.statuses);
+
+  // Reset player block, refresh energy
+  const playerStatuses = clearBlock(state.player.statuses);
+
+  // Redraw 5 cards
+  const piles = drawFromPiles(
+    { drawPile: state.drawPile, hand: state.hand, discardPile: state.discardPile, exhaustPile: state.exhaustPile },
+    5,
+    rng,
+  );
+
+  return {
+    ...state,
+    turn: state.turn + 1,
+    phase: 'playerTurn',
+    player: { ...state.player, energy: state.player.energyMax, statuses: playerStatuses },
+    enemy: { ...state.enemy, statuses: enemyStatuses, nextIntent: rollIntent(enemy, rng, state.enemyIntentHistory) },
+    ...piles,
+  };
 }
