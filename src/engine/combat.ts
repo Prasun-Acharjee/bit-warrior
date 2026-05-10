@@ -3,32 +3,13 @@ import type { CombatState, Enemy, RunState, Card, CardId, Intent, Effect, Condit
 import type { Random } from './random';
 import { drawCards as drawFromPiles, discardCard, moveToExhaust, discardHand } from './deck';
 import { calculateDamage, applyDamage, addStatus, getStatusStacks, tickStatuses, clearBlock } from './statuses';
+import { pickIntent } from './enemyAI';
 
 export interface InitBattleArgs {
   enemy: Enemy;
   runState: RunState;
   cards: Record<CardId, Card>;
   rng: Random;
-}
-
-export function rollIntent(enemy: Enemy, rng: Random, recent: Intent[] = []): Intent {
-  // Filter out moves that have hit maxConsecutive at the tail of `recent`
-  const isAtCap = (moveIdx: number): boolean => {
-    const move = enemy.moves[moveIdx];
-    if (!move?.maxConsecutive) return false;
-    const tail = recent.slice(-move.maxConsecutive);
-    return tail.length === move.maxConsecutive
-      && tail.every(t => t.label === move.intent.label);
-  };
-
-  const eligible = enemy.moves
-    .map((_, i) => i)
-    .filter(i => !isAtCap(i));
-
-  const pool = eligible.length > 0 ? eligible : enemy.moves.map((_, i) => i);
-  const weights = pool.map(i => enemy.moves[i]!.weight);
-  const pickedIdx = pool[rng.pickWeighted(weights)]!;
-  return enemy.moves[pickedIdx]!.intent;
 }
 
 export function initBattle(args: InitBattleArgs): CombatState {
@@ -56,7 +37,7 @@ export function initBattle(args: InitBattleArgs): CombatState {
       hp: enemy.maxHp,
       maxHp: enemy.maxHp,
       statuses: [],
-      nextIntent: rollIntent(enemy, rng),
+      nextIntent: pickIntent(enemy, rng, []),
     },
     drawPile: piles.drawPile,
     hand: piles.hand,
@@ -288,7 +269,7 @@ export function endEnemyTurn(state: CombatState, enemy: Enemy, rng: Random): Com
     turn: state.turn + 1,
     phase: 'playerTurn',
     player: { ...state.player, energy: state.player.energyMax, statuses: playerStatuses },
-    enemy: { ...state.enemy, statuses: enemyStatuses, nextIntent: rollIntent(enemy, rng, state.enemyIntentHistory) },
+    enemy: { ...state.enemy, statuses: enemyStatuses, nextIntent: pickIntent(enemy, rng, state.enemyIntentHistory) },
     ...piles,
   };
 }
