@@ -1,5 +1,5 @@
 // src/render/pretextCell.ts
-import { prepare, layout } from '@chenglou/pretext';
+import { prepareWithSegments, measureNaturalWidth } from '@chenglou/pretext';
 
 export interface CellSize {
   /** Pixel width of one monospace character in the chosen font. */
@@ -20,21 +20,15 @@ export function measureCell(font: string, lineHeightRatio = 1.2): CellSize {
   const fontPx = parseFontPx(font);
   const lineHeight = fontPx * lineHeightRatio;
 
-  // Measure a single character — for a monospace font this equals one cell width.
-  const prepared = prepare('0', font);
-  const result = layout(prepared as never, /* maxWidth */ 9999, lineHeight) as {
-    height: number;
-    width: number;
-    lineCount: number;
-  };
+  // For monospace fonts, the natural width of a single character equals one cell width.
+  const prepared = prepareWithSegments('0', font);
+  const w = measureNaturalWidth(prepared);
 
-  return { w: result.width, h: lineHeight };
+  return { w, h: lineHeight };
 }
 
 function parseFontPx(font: string): number {
-  // Accepts shorthand like "14px ...", "1rem ...", or "16px Inter".
   const match = font.match(/(\d+(?:\.\d+)?)px/);
   if (match && match[1]) return parseFloat(match[1]);
-  // Fallback: if the user passed a non-px shorthand, default to 14px.
   return 14;
 }
