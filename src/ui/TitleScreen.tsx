@@ -1,0 +1,30 @@
+// src/ui/TitleScreen.tsx
+import { motion } from 'framer-motion';
+import { useRunStore } from '../store/runStore';
+import { screenVariants } from './transitions';
+
+export function TitleScreen() {
+  const run = useRunStore(s => s.run);
+  const startNewRun = useRunStore(s => s.startNewRun);
+  // Resume by simply switching phase to 'onMap' — the run is already in state.
+  const resume = () => useRunStore.setState({ phase: 'onMap' });
+
+  return (
+    <motion.div
+      className="screen"
+      variants={screenVariants}
+      initial="initial"
+      animate="enter"
+      exit="exit"
+    >
+      <h1 style={{ fontSize: '4rem', marginBottom: '2rem' }}>BIT WARRIOR</h1>
+      <p style={{ marginBottom: '3rem', opacity: 0.7 }}>
+        A warrior of <code>0</code>s and <code>1</code>s versus the AI bug horde.
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {run && <button className="btn" onClick={resume}>Resume run</button>}
+        <button className="btn" onClick={startNewRun}>New run</button>
+      </div>
+    </motion.div>
+  );
+}
