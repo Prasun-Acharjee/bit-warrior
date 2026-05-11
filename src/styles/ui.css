@@ -109,3 +109,23 @@
   font-size: 0.9rem;
   opacity: 0.85;
 }
+
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  cursor: pointer;
+}
+.tutorial-card {
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  padding: 2rem;
+  max-width: 480px;
+  text-align: center;
+}
+.tutorial-card p { font-size: 1.1rem; margin-bottom: 1rem; }
+.tutorial-card small { opacity: 0.6; }

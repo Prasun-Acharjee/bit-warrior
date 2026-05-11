@@ -16,6 +16,7 @@ import { cards as CARDS } from '../content/cards';
 import { screenVariants } from './transitions';
 import type { Sprite, SpriteState } from '../content/sprites/types';
 import { fxBus } from '../render/fxBus';
+import { TutorialOverlay } from './TutorialOverlay';
 
 export function BattleScreen() {
   const state = useBattleStore(s => s.state);
@@ -23,6 +24,12 @@ export function BattleScreen() {
   const endTurn = useBattleStore(s => s.endTurn);
 
   const run = useRunStore(s => s.run);
+  const meta = useRunStore(s => s.meta);
+  const showTutorial =
+    run !== null &&
+    !meta.tutorialSeen &&
+    run.worldIndex === 0 &&
+    run.battleIndex === 0;
   const enemySprite: Sprite = (() => {
     if (!run) return bug;
     const world = worlds[run.worldIndex];
@@ -87,6 +94,8 @@ export function BattleScreen() {
           End turn
         </button>
       </div>
+
+      {showTutorial && <TutorialOverlay />}
 
       <FXCanvas />
     </motion.div>
