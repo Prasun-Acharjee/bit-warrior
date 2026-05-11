@@ -9,6 +9,7 @@ import { BattleScreen } from './ui/BattleScreen';
 import { RewardScreen } from './ui/RewardScreen';
 import { GameOverScreen } from './ui/GameOverScreen';
 import { VictoryScreen } from './ui/VictoryScreen';
+import { ViewportGate } from './ui/ViewportGate';
 
 export default function App() {
   const phase = useRunStore(s => s.phase);
@@ -18,13 +19,15 @@ export default function App() {
   useEffect(() => attachAudio(), []);
 
   return (
-    <AnimatePresence mode="wait">
-      {phase === 'idle'      && <TitleScreen   key="title" />}
-      {phase === 'onMap'     && <MapScreen     key="map" />}
-      {phase === 'inBattle'  && <BattleScreen  key="battle" />}
-      {phase === 'inReward'  && <RewardScreen  key="reward" />}
-      {phase === 'gameOver'  && <GameOverScreen key="over" />}
-      {phase === 'victory'   && <VictoryScreen  key="victory" />}
-    </AnimatePresence>
+    <ViewportGate>
+      <AnimatePresence mode="wait">
+        {phase === 'idle'      && <TitleScreen   key="title" />}
+        {phase === 'onMap'     && <MapScreen     key="map" />}
+        {phase === 'inBattle'  && <BattleScreen  key="battle" />}
+        {phase === 'inReward'  && <RewardScreen  key="reward" />}
+        {phase === 'gameOver'  && <GameOverScreen key="over" />}
+        {phase === 'victory'   && <VictoryScreen  key="victory" />}
+      </AnimatePresence>
+    </ViewportGate>
   );
 }
