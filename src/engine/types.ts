@@ -60,6 +60,11 @@ export interface Enemy {
   maxHp: number;
   moves: EnemyMove[];
   isBoss: boolean;
+  /** STRENGTH-style ramp: extraDamage += ramp at the end of each enemy turn. */
+  ramp?: number;
+  /** When HP fraction drops to/below this, switch to `phaseTwoMoves`. */
+  phaseTwoBelowHpFraction?: number;
+  phaseTwoMoves?: EnemyMove[];
 }
 
 export interface CombatLogEntry {
@@ -84,6 +89,8 @@ export interface CombatState {
     maxHp: number;
     statuses: StatusInstance[];
     nextIntent: Intent | null;
+    /** Flat bonus added to every attack-intent damage. Increased by enemy.ramp each turn end. */
+    extraDamage: number;
   };
   drawPile: CardId[];
   hand: CardId[];

@@ -417,6 +417,61 @@ describe('resolveEnemyIntent', () => {
   });
 });
 
+describe('endEnemyTurn — ramp', () => {
+  it('increases enemy.extraDamage by ramp each turn end', () => {
+    const ramper: Enemy = {
+      ...enemy,
+      ramp: 2,
+    };
+    const start = initBattle({
+      enemy: ramper,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP','BIT_FLIP','BIT_FLIP','BIT_FLIP','BIT_FLIP','BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    expect(start.enemy.extraDamage).toBe(0);
+    const afterPlayer = endPlayerTurn(start);
+    // Force a no-op attack intent (5 damage) just to compute downstream
+    const afterIntent = resolveEnemyIntent({
+      ...afterPlayer,
+      enemy: { ...afterPlayer.enemy, nextIntent: { kind: 'attack', damage: 5, label: 'Bite' } },
+    });
+    const afterEnemy = endEnemyTurn(afterIntent, ramper, mulberry32(0));
+    expect(afterEnemy.enemy.extraDamage).toBe(2);
+  });
+
+  it('extraDamage adds to attack damage in resolveEnemyIntent', () => {
+    const ramper: Enemy = { ...enemy, ramp: 0 };
+    const start = initBattle({
+      enemy: ramper,
+      runState: {
+        schemaVersion: 1, worldIndex: 0, battleIndex: 0,
+        player: { hp: 70, maxHp: 70 },
+        deck: ['BIT_FLIP','BIT_FLIP','BIT_FLIP','BIT_FLIP','BIT_FLIP'],
+        unlockedCards: [],
+      },
+      cards,
+      rng: mulberry32(0),
+    });
+    const state: CombatState = {
+      ...start,
+      enemy: {
+        ...start.enemy,
+        nextIntent: { kind: 'attack', damage: 5, label: 'Bite' },
+        extraDamage: 3,
+      },
+    };
+    const after = resolveEnemyIntent(state);
+    // 5 + 3 = 8 damage to player (no block, no statuses)
+    expect(after.player.hp).toBe(70 - 8);
+  });
+});
+
 describe('endEnemyTurn', () => {
   it('ticks enemy statuses, resets player block, refreshes energy, redraws, picks next intent, increments turn', () => {
     const start = initBattle({

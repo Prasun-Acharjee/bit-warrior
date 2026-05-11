@@ -38,6 +38,7 @@ export function initBattle(args: InitBattleArgs): CombatState {
       maxHp: enemy.maxHp,
       statuses: [],
       nextIntent: pickIntent(enemy, rng, []),
+      extraDamage: 0,
     },
     drawPile: piles.drawPile,
     hand: piles.hand,
@@ -210,7 +211,7 @@ export function resolveEnemyIntent(state: CombatState): CombatState {
   let next: CombatState;
   switch (intent.kind) {
     case 'attack': {
-      const base = intent.damage ?? 0;
+      const base = (intent.damage ?? 0) + state.enemy.extraDamage;
       const dmg = calculateDamage(base, state.enemy.statuses, state.player.statuses);
       const updated = applyDamage(
         { hp: state.player.hp, maxHp: state.player.maxHp, statuses: state.player.statuses },
@@ -269,7 +270,17 @@ export function endEnemyTurn(state: CombatState, enemy: Enemy, rng: Random): Com
     turn: state.turn + 1,
     phase: 'playerTurn',
     player: { ...state.player, energy: state.player.energyMax, statuses: playerStatuses },
-    enemy: { ...state.enemy, statuses: enemyStatuses, nextIntent: pickIntent(enemy, rng, state.enemyIntentHistory) },
+    enemy: {
+      ...state.enemy,
+      statuses: enemyStatuses,
+      nextIntent: pickIntent(
+        enemy,
+        rng,
+        state.enemyIntentHistory,
+        state.enemy.hp / state.enemy.maxHp,
+      ),
+      extraDamage: state.enemy.extraDamage + (enemy.ramp ?? 0),
+    },
     ...piles,
   };
 }

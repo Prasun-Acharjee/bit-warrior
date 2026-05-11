@@ -46,7 +46,7 @@ describe('engine types', () => {
       turn: 1,
       phase: 'playerTurn',
       player: { hp: 70, maxHp: 70, energy: 3, energyMax: 3, statuses: [] },
-      enemy: { id: 'NULL_PTR', hp: 20, maxHp: 20, statuses: [], nextIntent: null },
+      enemy: { id: 'NULL_PTR', hp: 20, maxHp: 20, statuses: [], nextIntent: null, extraDamage: 0 },
       drawPile: [], hand: [], discardPile: [], exhaustPile: [],
       enemyIntentHistory: [],
       log: [],

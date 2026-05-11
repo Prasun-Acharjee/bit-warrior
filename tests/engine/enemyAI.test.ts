@@ -39,3 +39,18 @@ describe('pickIntent', () => {
     expect(picked.label).toBe('Only');
   });
 });
+
+describe('pickIntent — phaseTwoMoves', () => {
+  it('uses phaseTwoMoves when hpFraction is at or below threshold', () => {
+    const phaseEnemy: Enemy = {
+      ...enemy,
+      moves: [{ intent: { kind: 'attack', damage: 1, label: 'Phase1' }, weight: 1 }],
+      phaseTwoBelowHpFraction: 0.5,
+      phaseTwoMoves: [{ intent: { kind: 'attack', damage: 99, label: 'Phase2' }, weight: 1 }],
+    };
+    const phaseTwo = pickIntent(phaseEnemy, mulberry32(0), [], 0.4);
+    expect(phaseTwo.label).toBe('Phase2');
+    const phaseOne = pickIntent(phaseEnemy, mulberry32(0), [], 0.9);
+    expect(phaseOne.label).toBe('Phase1');
+  });
+});
