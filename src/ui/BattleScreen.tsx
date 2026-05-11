@@ -8,15 +8,30 @@ import { PreSprite } from '../render/PreSprite';
 import { FXCanvas } from '../render/FXCanvas';
 import { warrior } from '../content/sprites/warrior';
 import { bug } from '../content/sprites/bug';
-import { cards as PLACEHOLDER_CARDS } from '../content/placeholder';
+import { bosses } from '../content/sprites/bosses';
+import { useRunStore } from '../store/runStore';
+import { worlds } from '../content/worlds';
+import { enemies } from '../content/enemies';
+import { cards as CARDS } from '../content/cards';
 import { screenVariants } from './transitions';
-import type { SpriteState } from '../content/sprites/types';
+import type { Sprite, SpriteState } from '../content/sprites/types';
 import { fxBus } from '../render/fxBus';
 
 export function BattleScreen() {
   const state = useBattleStore(s => s.state);
   const playCardAt = useBattleStore(s => s.playCardAt);
   const endTurn = useBattleStore(s => s.endTurn);
+
+  const run = useRunStore(s => s.run);
+  const enemySprite: Sprite = (() => {
+    if (!run) return bug;
+    const world = worlds[run.worldIndex];
+    const battle = world?.battles[run.battleIndex];
+    if (!battle) return bug;
+    const enemy = enemies[battle.enemyId];
+    if (!enemy) return bug;
+    return bosses[enemy.spriteId] ?? bug;
+  })();
 
   const [warriorSpriteState, setWarriorSpriteState] = useState<SpriteState>('idle');
   const [bugSpriteState, setBugSpriteState] = useState<SpriteState>('idle');
@@ -25,10 +40,10 @@ export function BattleScreen() {
     const unsub = fxBus.subscribe(e => {
       if (e.type !== 'spriteState') return;
       if (e.spriteId === 'warrior') setWarriorSpriteState(e.state);
-      if (e.spriteId === 'bug') setBugSpriteState(e.state);
+      if (e.spriteId === enemySprite.id) setBugSpriteState(e.state);
     });
     return () => { unsub(); };
-  }, []);
+  }, [enemySprite.id]);
 
   if (!state) return null;
 
@@ -50,7 +65,7 @@ export function BattleScreen() {
           onAnimationEnd={() => setWarriorSpriteState('idle')}
         />
         <PreSprite
-          sprite={bug}
+          sprite={enemySprite}
           state={bugSpriteState}
           onAnimationEnd={() => setBugSpriteState('idle')}
         />
@@ -58,7 +73,7 @@ export function BattleScreen() {
 
       <Hand
         hand={state.hand}
-        cards={PLACEHOLDER_CARDS}
+        cards={CARDS}
         energy={state.player.energy}
         onPlay={playCardAt}
       />

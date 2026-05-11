@@ -2,7 +2,8 @@
 import { create } from 'zustand';
 import type { CardId, RunState, SaveData, SaveMeta } from '../engine/types';
 import { loadSave, writeSave } from '../engine/save';
-import { STARTER_DECK, STARTER_HP } from '../content/placeholder';
+import { STARTER_DECK, STARTER_HP } from '../content/cards';
+import { worlds } from '../content/worlds';
 
 export type RunPhase = 'idle' | 'onMap' | 'inBattle' | 'inReward' | 'gameOver' | 'victory';
 
@@ -20,6 +21,7 @@ interface RunStoreState {
   applyReward: (cardId: CardId) => void;
   applyHeal: () => void;
   purgeStarter: (cardId: CardId) => void;
+  purgeAnyCard: (cardId: CardId) => void;
   finishReward: () => void;
   advanceBattle: () => void;
   clearRun: () => void;
@@ -125,17 +127,42 @@ export const useRunStore = create<RunStoreState>((set, get) => ({
     persist(get());
   },
 
-  finishReward: () => {
-    get().advanceBattle();
-    set({ phase: 'onMap' });
-  },
-
-  advanceBattle: () => {
+  purgeAnyCard: (cardId) => {
     const run = get().run;
     if (!run) return;
-    set({ run: { ...run, battleIndex: run.battleIndex + 1 } });
+    const idx = run.deck.indexOf(cardId);
+    if (idx === -1) return;
+    const newDeck = run.deck.slice();
+    newDeck.splice(idx, 1);
+    set({ run: { ...run, deck: newDeck } });
     persist(get());
   },
+
+  finishReward: () => {
+    const run = get().run;
+    if (!run) return;
+    const world = worlds[run.worldIndex];
+    if (!world) return;
+    const battle = world.battles[run.battleIndex];
+    const wasBoss = battle?.isBoss ?? false;
+
+    let nextRun = { ...run };
+    if (wasBoss) {
+      nextRun = { ...nextRun, worldIndex: run.worldIndex + 1, battleIndex: 0 };
+      if (nextRun.worldIndex >= worlds.length) {
+        set({ run: nextRun, phase: 'victory' });
+        persist(get());
+        return;
+      }
+    } else {
+      nextRun = { ...nextRun, battleIndex: run.battleIndex + 1 };
+    }
+    set({ run: nextRun, phase: 'onMap' });
+    persist(get());
+  },
+
+  /** @deprecated — use finishReward, which handles boss-vs-normal advancement. */
+  advanceBattle: () => { /* superseded by finishReward */ },
 
   clearRun: () => {
     set({ run: null, phase: 'idle' });

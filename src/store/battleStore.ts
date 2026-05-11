@@ -3,9 +3,14 @@ import { create } from 'zustand';
 import type { CombatState } from '../engine/types';
 import { initBattle, playCard, endPlayerTurn, resolveEnemyIntent, endEnemyTurn } from '../engine/combat';
 import { mathRandom, type Random } from '../engine/random';
-import { cards as PLACEHOLDER_CARDS, enemies as PLACEHOLDER_ENEMIES } from '../content/placeholder';
+import { cards as CARDS } from '../content/cards';
+import { enemies as ENEMIES } from '../content/enemies';
 import { fxBus } from '../render/fxBus';
 import { useRunStore } from './runStore';
+
+function enemySpriteId(enemyId: string): string {
+  return ENEMIES[enemyId]?.spriteId ?? 'bug';
+}
 
 interface BattleStoreState {
   state: CombatState | null;
@@ -19,20 +24,21 @@ interface BattleStoreState {
 const rng: Random = mathRandom();
 
 function emitFxAfterPlayerCard(before: CombatState, after: CombatState): void {
+  const enemySprite = enemySpriteId(before.enemy.id);
   // Damage to enemy
   if (after.enemy.hp < before.enemy.hp) {
     fxBus.emit({
       type: 'damage',
-      spriteId: 'bug',
+      spriteId: enemySprite,
       amount: before.enemy.hp - after.enemy.hp,
     });
-    fxBus.emit({ type: 'bitStream', from: 'warrior', to: 'bug', chars: 'mixed' });
+    fxBus.emit({ type: 'bitStream', from: 'warrior', to: enemySprite, chars: 'mixed' });
     fxBus.emit({ type: 'spriteState', spriteId: 'warrior', state: 'attack' });
   }
   // Enemy died → XOR blast
   if (after.phase === 'won') {
-    fxBus.emit({ type: 'xorBlast', spriteId: 'bug' });
-    fxBus.emit({ type: 'spriteState', spriteId: 'bug', state: 'die' });
+    fxBus.emit({ type: 'xorBlast', spriteId: enemySprite });
+    fxBus.emit({ type: 'spriteState', spriteId: enemySprite, state: 'die' });
     fxBus.emit({ type: 'screenShake', intensity: 1, durationMs: 400 });
   }
 }
@@ -58,16 +64,16 @@ export const useBattleStore = create<BattleStoreState>((set, get) => ({
   beginBattle: (enemyId) => {
     const run = useRunStore.getState().run;
     if (!run) return;
-    const enemy = PLACEHOLDER_ENEMIES[enemyId];
+    const enemy = ENEMIES[enemyId];
     if (!enemy) return;
-    const state = initBattle({ enemy, runState: run, cards: PLACEHOLDER_CARDS, rng });
+    const state = initBattle({ enemy, runState: run, cards: CARDS, rng });
     set({ state });
   },
 
   playCardAt: (handIndex) => {
     const before = get().state;
     if (!before || before.phase !== 'playerTurn') return;
-    const after = playCard(before, handIndex, PLACEHOLDER_CARDS, rng);
+    const after = playCard(before, handIndex, CARDS, rng);
     if (after === before) return; // no-op (insufficient energy, etc.)
     set({ state: after });
     emitFxAfterPlayerCard(before, after);
@@ -85,7 +91,7 @@ export const useBattleStore = create<BattleStoreState>((set, get) => ({
   endTurn: () => {
     const before = get().state;
     if (!before || before.phase !== 'playerTurn') return;
-    const enemy = PLACEHOLDER_ENEMIES[before.enemy.id];
+    const enemy = ENEMIES[before.enemy.id];
     if (!enemy) return;
 
     const afterPlayerEnd = endPlayerTurn(before);

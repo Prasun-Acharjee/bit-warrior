@@ -3,7 +3,10 @@ import { motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { useRunStore } from '../store/runStore';
 import { Card as CardComponent } from './Card';
-import { cards as PLACEHOLDER_CARDS, REWARD_POOL } from '../content/placeholder';
+import { cards as CARDS } from '../content/cards';
+import { worlds } from '../content/worlds';
+import { pickRewards } from '../content/rewards';
+import { mathRandom } from '../engine/random';
 import { screenVariants } from './transitions';
 import type { CardId } from '../engine/types';
 
@@ -11,22 +14,19 @@ export function RewardScreen() {
   const run = useRunStore(s => s.run);
   const applyReward = useRunStore(s => s.applyReward);
   const applyHeal = useRunStore(s => s.applyHeal);
-  const purgeStarter = useRunStore(s => s.purgeStarter);
+  const purgeAnyCard = useRunStore(s => s.purgeAnyCard);
   const finishReward = useRunStore(s => s.finishReward);
 
   const [pickedCard, setPickedCard] = useState<CardId | null>(null);
   const [usedSecondary, setUsedSecondary] = useState(false);
 
   const offered = useMemo<CardId[]>(() => {
-    // For Plan 3, just offer up to 3 distinct rewards (REWARD_POOL is small).
-    // Plan 4 will weight by rarity per world.
-    const pool = REWARD_POOL.slice();
-    const out: CardId[] = [];
-    while (out.length < 3 && pool.length > 0) {
-      out.push(pool.shift()!);
-    }
-    return out;
-  }, []);
+    if (!run) return [];
+    const world = worlds[run.worldIndex];
+    const battle = world?.battles[run.battleIndex];
+    const isBoss = battle?.isBoss ?? false;
+    return pickRewards(run.worldIndex, isBoss, mathRandom(), 3);
+  }, [run]);
 
   if (!run) return null;
 
@@ -42,7 +42,7 @@ export function RewardScreen() {
 
       <div className="hand" style={{ marginTop: '2rem' }}>
         {offered.map((id, i) => {
-          const card = PLACEHOLDER_CARDS[id];
+          const card = CARDS[id];
           if (!card) return null;
           const taken = pickedCard !== null;
           return (
@@ -68,22 +68,24 @@ export function RewardScreen() {
       </div>
 
       {pickedCard !== null && !usedSecondary && (
-        <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem' }}>
+        <div style={{ marginTop: '2rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
           <button className="btn" onClick={() => { applyHeal(); setUsedSecondary(true); }}>
             Heal 30% maxHP
           </button>
-          <button
-            className="btn"
-            onClick={() => { purgeStarter('BIT_FLIP'); setUsedSecondary(true); }}
-          >
-            Purge a BIT FLIP
-          </button>
-          <button
-            className="btn"
-            onClick={() => { purgeStarter('SHIELD_WALL'); setUsedSecondary(true); }}
-          >
-            Purge a SHIELD WALL
-          </button>
+          <span>or purge a card:</span>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+            {run!.deck
+              .filter((id, idx, arr) => arr.indexOf(id) === idx) // unique
+              .map(id => (
+                <button
+                  key={id}
+                  className="btn"
+                  onClick={() => { purgeAnyCard(id); setUsedSecondary(true); }}
+                >
+                  Purge {CARDS[id]?.name ?? id}
+                </button>
+              ))}
+          </div>
         </div>
       )}
 

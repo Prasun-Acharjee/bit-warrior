@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { useRunStore } from '../store/runStore';
 import { useBattleStore } from '../store/battleStore';
-import { worlds } from '../content/placeholder';
+import { worlds } from '../content/worlds';
 import { screenVariants } from './transitions';
 
 export function MapScreen() {

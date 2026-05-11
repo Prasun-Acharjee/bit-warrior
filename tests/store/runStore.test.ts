@@ -22,10 +22,34 @@ describe('runStore', () => {
     expect(localStorage.getItem('bit-warrior:save')).not.toBeNull();
   });
 
-  it('advanceBattle increments battleIndex and rolls over to next world at end', () => {
+  it('advanceBattle is a deprecated no-op (superseded by finishReward)', () => {
     useRunStore.getState().startNewRun();
     useRunStore.getState().advanceBattle();
+    expect(useRunStore.getState().run!.battleIndex).toBe(0);
+  });
+
+  it('finishReward after a non-boss battle increments battleIndex only', () => {
+    useRunStore.getState().startNewRun();
+    useRunStore.getState().finishReward();
     expect(useRunStore.getState().run!.battleIndex).toBe(1);
+    expect(useRunStore.getState().run!.worldIndex).toBe(0);
+  });
+
+  it('finishReward after a boss battle advances world and resets battleIndex', () => {
+    useRunStore.getState().startNewRun();
+    // Hop to the boss of world 0 (battleIndex 2)
+    useRunStore.setState(s => ({ run: { ...s.run!, battleIndex: 2 } }));
+    useRunStore.getState().finishReward();
+    expect(useRunStore.getState().run!.worldIndex).toBe(1);
+    expect(useRunStore.getState().run!.battleIndex).toBe(0);
+  });
+
+  it('finishReward after the final-world boss sets phase to victory', () => {
+    useRunStore.getState().startNewRun();
+    // Jump to final-world boss
+    useRunStore.setState(s => ({ run: { ...s.run!, worldIndex: 4, battleIndex: 0 } }));
+    useRunStore.getState().finishReward();
+    expect(useRunStore.getState().phase).toBe('victory');
   });
 
   it('applyReward adds the picked card to the deck', () => {
