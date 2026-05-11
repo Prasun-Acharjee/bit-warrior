@@ -2,6 +2,7 @@
 import { motion } from 'framer-motion';
 import type { Card as CardType } from '../engine/types';
 import { cardVariants } from './transitions';
+import { playCardSfx } from '../audio/audio';
 
 interface CardProps {
   card: CardType;
@@ -19,7 +20,11 @@ export function Card({ card, canPlay, onClick }: CardProps) {
       exit="exit"
       {...(canPlay ? { whileHover: 'hover' as const } : {})}
       data-cant-play={!canPlay}
-      onClick={() => canPlay && onClick()}
+      onClick={() => {
+        if (!canPlay) return;
+        playCardSfx(card.id);
+        onClick();
+      }}
       layout
     >
       <div className="card-cost">{String(card.cost)}</div>

@@ -17,6 +17,7 @@ import { screenVariants } from './transitions';
 import type { Sprite, SpriteState } from '../content/sprites/types';
 import { fxBus } from '../render/fxBus';
 import { TutorialOverlay } from './TutorialOverlay';
+import { audio } from '../audio/audio';
 
 export function BattleScreen() {
   const state = useBattleStore(s => s.state);
@@ -51,6 +52,17 @@ export function BattleScreen() {
     });
     return () => { unsub(); };
   }, [enemySprite.id]);
+
+  const isBoss = (() => {
+    if (!run) return false;
+    const w = worlds[run.worldIndex];
+    return w?.battles[run.battleIndex]?.isBoss ?? false;
+  })();
+
+  useEffect(() => {
+    audio.playMusic(isBoss ? 'boss' : 'battle');
+    return () => audio.stopMusic();
+  }, [isBoss]);
 
   if (!state) return null;
 

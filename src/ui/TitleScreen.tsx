@@ -2,12 +2,20 @@
 import { motion } from 'framer-motion';
 import { useRunStore } from '../store/runStore';
 import { screenVariants } from './transitions';
+import { audio } from '../audio/audio';
 
 export function TitleScreen() {
   const run = useRunStore(s => s.run);
   const startNewRun = useRunStore(s => s.startNewRun);
-  // Resume by simply switching phase to 'onMap' — the run is already in state.
-  const resume = () => useRunStore.setState({ phase: 'onMap' });
+
+  const handleNew = (): void => {
+    audio.start();
+    startNewRun();
+  };
+  const handleResume = (): void => {
+    audio.start();
+    useRunStore.setState({ phase: 'onMap' });
+  };
 
   return (
     <motion.div
@@ -22,8 +30,8 @@ export function TitleScreen() {
         A warrior of <code>0</code>s and <code>1</code>s versus the AI bug horde.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {run && <button className="btn" onClick={resume}>Resume run</button>}
-        <button className="btn" onClick={startNewRun}>New run</button>
+        {run && <button className="btn" onClick={handleResume}>Resume run</button>}
+        <button className="btn" onClick={handleNew}>New run</button>
       </div>
     </motion.div>
   );
