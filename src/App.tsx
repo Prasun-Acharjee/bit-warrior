@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useRunStore } from './store/runStore';
+import { attachAudio } from './audio/audio';
 import { TitleScreen } from './ui/TitleScreen';
 import { MapScreen } from './ui/MapScreen';
 import { BattleScreen } from './ui/BattleScreen';
@@ -14,6 +15,7 @@ export default function App() {
   const loadFromSave = useRunStore(s => s.loadFromSave);
 
   useEffect(() => { loadFromSave(); }, [loadFromSave]);
+  useEffect(() => attachAudio(), []);
 
   return (
     <AnimatePresence mode="wait">
