@@ -1,0 +1,111 @@
+/* src/styles/ui.css */
+
+.screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+}
+
+.btn {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.5rem 1rem;
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn:hover  { background: var(--accent); color: var(--bg); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.card {
+  width: 140px;
+  min-height: 200px;
+  background: #131320;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+.card[data-cant-play="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.card-cost {
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: var(--fg);
+}
+.card-name {
+  font-size: 1rem;
+  font-weight: bold;
+}
+.card-type {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.card-desc {
+  font-size: 0.85rem;
+  margin-top: auto;
+}
+
+.hand {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 1rem 2rem;
+  background: rgba(0,0,0,0.3);
+  border-bottom: 1px solid var(--accent);
+}
+.hud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.hp-bar {
+  width: 200px;
+  height: 8px;
+  background: #333;
+  border: 1px solid var(--accent);
+  position: relative;
+}
+.hp-bar-fill {
+  height: 100%;
+  background: #ff5555;
+  transition: width 0.3s ease-out;
+}
+.energy {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--accent);
+}
+.statuses {
+  display: flex;
+  gap: 0.5rem;
+}
+.status-badge {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+.intent {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
