@@ -2,7 +2,7 @@
 
 A turn-based deckbuilder where the player is a warrior made of `0` and `1` bits, fighting AI bug enemies through a campaign of 5 themed worlds. Built with React + TypeScript on Vite, with [@chenglou/pretext](https://github.com/chenglou/pretext) for fast no-reflow text layout.
 
-**Status:** Foundation + engine + rendering pipeline complete. Stores, content, audio, and game flow land in subsequent plans.
+**Status:** Foundation + engine + rendering + stores + UI shell complete. Full content and audio land in subsequent plans.
 
 ## Development
 
@@ -15,15 +15,15 @@ npm run typecheck    # tsc --noEmit
 npm run build        # Production bundle
 ```
 
-## Demo
+## Play
 
-`npm run dev` then open http://localhost:5173 to see the rendering pipeline in action: animated `0`/`1` sprites, particle effects, screen shake. The engine is not connected to the demo yet — it ships in Plan 3.
+`npm run dev` then open http://localhost:5173. Click "New run" → "Begin battle" to play through one battle with the placeholder content. Saves persist in localStorage; refreshing the page resumes the run.
 
 ## Layout
 
 - `src/engine/` — pure combat engine (no React, no DOM)
-- `src/store/` — Zustand stores (forthcoming)
-- `src/ui/` — React UI (demo screen for the rendering pipeline)
+- `src/store/` — Zustand stores (`runStore` for campaign state + persistence, `battleStore` for combat orchestration)
+- `src/ui/` — React UI (Title / Map / Battle / Reward / GameOver / Victory screens, Card / Hand / HUD components)
 - `src/render/` — sprite + canvas rendering (PreSprite, FXCanvas, particle pool, fxBus, coords)
 - `src/content/sprites/` — sample warrior + bug ASCII sprites (expanded in Plan 4)
 - `tests/engine/` — Vitest unit tests
