@@ -129,3 +129,30 @@
 }
 .tutorial-card p { font-size: 1.1rem; margin-bottom: 1rem; }
 .tutorial-card small { opacity: 0.6; }
+
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+}
+.settings-card {
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  padding: 2rem;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.settings-row input[type="range"] {
+  flex: 1;
+}
